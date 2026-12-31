@@ -1,34 +1,23 @@
-version: '3.8'
-
+# Development setup: the API reloads when the code in src/ changes.
 services:
-  # Python API
   api:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    build: .
+    command: ["python", "src/app.py"]
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
     environment:
-      - FLASK_ENV=development
-      - FLASK_DEBUG=1
-      - REDIS_URL=redis://redis:6379
+      FLASK_DEBUG: "1"
+      REDIS_URL: redis://redis:6379
     volumes:
       - ./src:/app/src:ro
     depends_on:
       redis:
         condition: service_healthy
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
-      interval: 30s
-      timeout: 3s
-      retries: 3
     restart: unless-stopped
 
-  # Redis cache
+  # No published port: only the API can reach Redis.
   redis:
     image: redis:7-alpine
-    ports:
-      - "6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:

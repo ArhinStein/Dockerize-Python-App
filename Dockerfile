@@ -1,45 +1,30 @@
-# ============================================
-# Stage 1: Builder
-# ============================================
-FROM python:3.11 AS builder
+# Stage 1: install the dependencies.
+FROM python:3.11-slim AS builder
 
-WORKDIR /app
+WORKDIR /build
 
-# Install dependencies to a specific location
 COPY requirements.txt .
 RUN pip install --prefix=/install --no-cache-dir -r requirements.txt
 
-# ============================================
-# Stage 2: Final (Production)
-# ============================================
+# Stage 2: copy only what the app needs to run.
 FROM python:3.11-slim
 
-# Create non-root user for security
-RUN useradd --create-home --shell /bin/bash appuser
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-# Copy installed packages from builder
 COPY --from=builder /install /usr/local
+COPY src/ ./src/
 
-# Copy application code
-COPY --chown=appuser:appuser src/ ./src/
-
-# Set environment variables
-ENV FLASK_APP=src/app.py
-ENV FLASK_RUN_HOST=0.0.0.0
-ENV FLASK_RUN_PORT=5000
-ENV PYTHONUNBUFFERED=1
-
-# Switch to non-root user
+# Run as a user without root privileges.
+RUN useradd --create-home --shell /usr/sbin/nologin appuser
 USER appuser
 
-# Document the port
 EXPOSE 5000
 
-# Health check
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')" || exit 1
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=2)"]
 
-# Run the application
-CMD ["python", "src/app.py"]
+# Gunicorn is a production server. Flask's built-in server is for development.
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--chdir", "src", "app:app"]
