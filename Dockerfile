@@ -1,5 +1,5 @@
 # Stage 1: install the dependencies.
-FROM python:3.11-slim AS builder
+FROM python:3.11-alpine AS builder
 
 WORKDIR /build
 
@@ -7,7 +7,7 @@ COPY requirements.txt .
 RUN pip install --prefix=/install --no-cache-dir -r requirements.txt
 
 # Stage 2: copy only what the app needs to run.
-FROM python:3.11-slim
+FROM python:3.11-alpine
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
@@ -18,7 +18,7 @@ COPY --from=builder /install /usr/local
 COPY src/ ./src/
 
 # Run as a user without root privileges.
-RUN useradd --create-home --shell /usr/sbin/nologin appuser
+RUN adduser -D -s /sbin/nologin appuser
 USER appuser
 
 EXPOSE 5000
